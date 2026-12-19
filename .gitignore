@@ -1,15 +1,46 @@
+# Dependencies
 node_modules/
+.pnp
+.pnp.js
 
+# Generated build & cache outputs
+build/
+dist/
+dist-server/
+coverage/
+.vite/
+*.tsbuildinfo
+server.js
+
+# Environment files
 .env
 .env.*
 !.env.example
 
-dist/
-build/
-.next/
+# Credentials, secrets & runtime local database
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*service-account*.json
+*firebase-adminsdk*.json
+credentials*.json
+.secrets/
+data/*.json
+data/*.tmp
 
+# Logs, test outputs & OS artifacts
 *.log
-coverage/
-
+npm-debug.log*
+.playwright-cli/
 .DS_Store
 Thumbs.db
+
+# AI Studio export artifacts (screenshots, logs)
+.aistudio/
+
+node_modules/
+data/
+backups/
+*.tmp

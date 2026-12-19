@@ -1,0 +1,6 @@
+{
+  "name": "Dipali Telecom",
+  "description": "Dipali Telecom — Mobile Repairing, Smartphone Accessories & Mobile Care Shop. Your Phone. Our Expertise.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
