@@ -14,6 +14,7 @@ const SKIP_FILES = new Set(['bun.lock']);
 
 const PATTERNS: { name: string; re: RegExp }[] = [
   { name: 'Google API key', re: /AIza[0-9A-Za-z_-]{30,}/ },
+  { name: 'Resend API key', re: /\bre_(?!TESTONLY)[A-Za-z0-9]{20,}\b/ },
   { name: 'GitHub token', re: /\bgh[pousr]_[A-Za-z0-9]{30,}\b/ },
   { name: 'Private key block', re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
   { name: 'Generic API secret (sk-...)', re: /\bsk-[A-Za-z0-9]{32,}\b/ },

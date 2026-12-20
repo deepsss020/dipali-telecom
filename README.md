@@ -35,7 +35,7 @@ Full-stack web application for **Dipali Telecom**, featuring a Graphite Black (`
 
 - `server.ts` — Express server entry point (`0.0.0.0:${PORT || 3000}`) mounting Vite in dev or serving `dist/` in production (`NODE_ENV=production`)
 - `server/app.ts` — Express API routes, rate limiting, session/CSRF guards, enquiry email delivery handler, Dipali Tech Assistant endpoint, and JSON error handling
-- `server/emailService.ts` — Server-side Gmail SMTP (`nodemailer`) helper with header sanitization and recipient acceptance verification
+- `server/emailService.ts` — Server-side email helper (Resend over HTTPS, or legacy Gmail SMTP via `nodemailer`) with header sanitization and recipient acceptance verification
 - `server/store.ts` — File-backed JSON store (`DipaliStore`), `scrypt` admin credential storage, transactional inventory/order helpers, enquiries, reviews, and audit logs
 - `src/context/StoreContext.tsx` — Client catalog, public settings, search/quick-view/assistant modal state, and toast notifications
 - `src/components/` — `BrandLogo`, `Layout`, `ProductCard`, `ResilientImage`, `ServiceGlyph`, `TechAssistantModal`
@@ -81,22 +81,28 @@ copy .env.example .env
 
 Edit `.env` and replace the placeholder values (see `.env.example` for all variables). To use the first-run `/admin` passcode setup wizard locally, set `ADMIN_PASSCODE=""` in `.env`. To run without Gemini AI (FAQ fallback only), leave `GEMINI_API_KEY=""` or keep the placeholder.
 
-### 3. Configure Gmail SMTP Enquiry Email Delivery
+### 3. Configure Enquiry Email Delivery (Resend recommended, Gmail SMTP legacy)
 
-Website enquiries submitted on `/contact` are emailed server-side to `ENQUIRY_RECEIVER_EMAIL` (default `dipalivarjani@gmail.com`) via Gmail SMTP (`nodemailer`). The API only reports success after Gmail SMTP confirms recipient acceptance; otherwise it returns an error message prompting the user to retry or call `+91 7378158386`.
+Enquiries are **always saved first**; the email alert is sent afterwards to `ENQUIRY_RECEIVER_EMAIL` (default `dipalivarjani@gmail.com`). Choose ONE provider with `EMAIL_PROVIDER`. There is no automatic fallback.
 
-1. Sign in to the Gmail account that will send enquiry emails (e.g. `dipalivarjani@gmail.com`) and open **Google Account → Security**.
-2. Enable **2-Step Verification** if it is not already turned on.
-3. Open **App passwords**, create a new app password (for example, named `Dipali Telecom Website`), and copy the 16-character password Google generates.
-4. Set these variables in `.env` (locally) or in your hosting platform's environment/Secrets panel (production):
-   ```env
+**Resend (use on Railway / any cloud host)** - sends over HTTPS port 443, so it is not blocked like SMTP:
+```
+EMAIL_PROVIDER="resend"
+RESEND_API_KEY="<your key, set only in the host's variables / local .env>"
+RESEND_FROM_EMAIL="notifications@mail.yourdomain.com"   # address on your VERIFIED Resend domain
+```
+
+**Gmail SMTP (local testing only; many hosts block SMTP ports):**
+1. Turn on 2-Step Verification, create a 16-character Google App Password.
+2. Set in `.env`:
+   ```
+   EMAIL_PROVIDER="smtp"
    SMTP_HOST="smtp.gmail.com"
    SMTP_PORT="465"
    SMTP_USER="dipalivarjani@gmail.com"
    SMTP_APP_PASSWORD="<your-16-character-app-password>"
-   ENQUIRY_RECEIVER_EMAIL="dipalivarjani@gmail.com"
    ```
-5. Never commit `.env` or paste `SMTP_APP_PASSWORD` into frontend code. Restart the server and submit a test enquiry on `/contact` to verify delivery to `dipalivarjani@gmail.com` (and confirm `Reply-To` replies to the customer email when provided).
+3. Never commit `.env` or paste secrets into frontend code. Run `bun run test:email` to send one test mail with the selected provider.
 
 *Free-tier note:* Standard personal Gmail accounts allow up to ~500 outbound emails per day over SMTP with no extra cost.
 
@@ -145,6 +151,9 @@ set NODE_ENV=production&& npm start
 | `GEMINI_API_KEY` | Optional | Server-side Google Gemini API key for Dipali Tech Assistant (`gemini-3.5-flash-lite`). Falls back to built-in FAQ replies if unset. |
 | `ADMIN_PASSCODE` | Optional | Protects `/admin`. If omitted on first launch, `/admin` prompts for a one-time passcode stored as a salted `scrypt` hash in `data/dipali-telecom-db.json`. |
 | `ADMIN_SESSION_SECRET` | Optional | HMAC-SHA256 signing secret for admin cookies. If unset, derived from `ADMIN_PASSCODE` or generated randomly per process restart. |
+| `EMAIL_PROVIDER` | Yes for email | `resend` (production) or `smtp` (local/legacy). Default `smtp`. |
+| `RESEND_API_KEY` | When `resend` | Resend sending key (server-side secret only). |
+| `RESEND_FROM_EMAIL` | When `resend` | Sender address on your verified Resend domain. |
 | `SMTP_HOST` | Yes for email | SMTP server hostname (default `smtp.gmail.com`). |
 | `SMTP_PORT` | Yes for email | SMTP port (`465` for SSL/TLS, `587` for STARTTLS). |
 | `SMTP_USER` | Yes for email | Authorized Gmail account used to send enquiry emails (sets `From`). |
@@ -155,7 +164,7 @@ set NODE_ENV=production&& npm start
 
 ## Secrets, backups and Git safety
 - Never commit `.env`. Copy `.env.example` to `.env` and fill it locally; on the hosting dashboard enter the same names as environment variables.
-- Secrets that must stay private: `GEMINI_API_KEY`, `SMTP_APP_PASSWORD`, `ADMIN_PASSCODE`, `ADMIN_SESSION_SECRET`.
+- Secrets that must stay private: `GEMINI_API_KEY`, `RESEND_API_KEY`, `SMTP_APP_PASSWORD`, `ADMIN_PASSCODE`, `ADMIN_SESSION_SECRET`.
 - Customer enquiries live in `data/dipali-telecom-db.json` (git-ignored on purpose, it contains customer phone numbers). Back it up separately: copy the file somewhere private regularly (admin changes and enquiries are only stored there).
 - Useful commands: `bun install`, `bun run dev`, `bun run lint`, `bun run test`, `bun run build`, `bun run start`, `bun run diagnose:gemini`, `bun run test:email`.
 - The admin page is at `/your-site/admin` (there is no public link to it). Sign-in locks for 15 minutes after 5 wrong passcodes. Run `bun run scan:secrets` before every commit.

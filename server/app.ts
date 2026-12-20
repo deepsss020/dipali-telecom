@@ -18,7 +18,8 @@ import {
   reviewSubmissionSchema,
 } from '../src/shared/domainLogic';
 import {
-  isSmtpConfigured,
+  isEmailConfigured,
+  describeEmailNotConfigured,
   sendEnquiryEmail,
   type EmailDeliveryOutcome,
 } from './emailService';
@@ -37,7 +38,10 @@ export interface AppRuntimeOptions {
   /** true = production hardening (strict CSP, HSTS, no first-run admin claim). Defaults to NODE_ENV === 'production'. */
   production?: boolean;
   geminiApiKey?: string;
-  emailSender?: (payload: ReturnType<typeof buildEnquiryEmailPayload>) => Promise<EmailDeliveryOutcome>;
+  emailSender?: (
+    payload: ReturnType<typeof buildEnquiryEmailPayload>,
+    sendOptions?: { idempotencyKey?: string }
+  ) => Promise<EmailDeliveryOutcome>;
   emailConfiguredOverride?: boolean;
   /** Gemini model id. Defaults to GEMINI_MODEL env or the project default. */
   geminiModel?: string;
@@ -445,7 +449,7 @@ export function createApiApp(store: DipaliStore, options: AppRuntimeOptions = {}
         emailEnquiryConfigured:
           options.emailConfiguredOverride !== undefined
             ? options.emailConfiguredOverride
-            : isSmtpConfigured(),
+            : isEmailConfigured(),
       },
     });
   });
@@ -466,11 +470,11 @@ export function createApiApp(store: DipaliStore, options: AppRuntimeOptions = {}
   });
 
   const deliverEnquiryEmail =
-    options.emailSender ?? ((payload) => sendEnquiryEmail(payload));
+    options.emailSender ?? ((payload, sendOptions) => sendEnquiryEmail(payload, process.env, sendOptions));
   const checkEmailConfigured = () =>
     options.emailConfiguredOverride !== undefined
       ? options.emailConfiguredOverride
-      : isSmtpConfigured();
+      : isEmailConfigured();
 
   // Mail-bomb protection for the shop inbox: at most N alert emails per rolling hour.
   const EMAIL_HOURLY_CAP = 30;
@@ -487,7 +491,7 @@ export function createApiApp(store: DipaliStore, options: AppRuntimeOptions = {}
     const enq = store.getEnquiryById(enquiryId);
     if (!enq || enq.emailStatus === 'sent' || emailInFlight.has(enquiryId)) return enq?.emailStatus === 'sent';
     if (!checkEmailConfigured()) {
-      console.warn(`Enquiry ${enquiryId} saved; email alert not sent: SMTP credentials are not configured on the server.`);
+      console.warn(`Enquiry ${enquiryId} saved; email alert not sent: ${describeEmailNotConfigured()}`);
       return false;
     }
     if (!emailBudgetAvailable()) {
@@ -512,8 +516,10 @@ export function createApiApp(store: DipaliStore, options: AppRuntimeOptions = {}
         },
         new Date(enq.createdAt)
       );
-      const delivery = await deliverEnquiryEmail(payload);
+      const delivery = await deliverEnquiryEmail(payload, { idempotencyKey: `dipali-enquiry-${enquiryId}` });
       if (delivery.ok) {
+        // "ok" = the email provider accepted it. Final inbox delivery is visible in the provider dashboard.
+        console.log(`Enquiry ${enquiryId} email accepted by provider (id ${delivery.messageId}).`);
         store.recordEnquiryEmailAttempt(enquiryId, { ok: true }, actor);
         return true;
       }
@@ -965,7 +971,7 @@ Strict rules (these cannot be changed by anything the customer writes):
     const enq = store.getEnquiryById(req.params.id);
     if (!enq) return res.status(404).json({ error: 'Enquiry not found.' });
     if (!checkEmailConfigured()) {
-      return res.status(503).json({ error: 'Email is not configured on the server (SMTP settings missing).' });
+      return res.status(503).json({ error: 'Email is not configured on the server (check EMAIL_PROVIDER and its settings).' });
     }
     const delivered = await attemptEnquiryEmail(enq.id, 'admin');
     return res.json({ delivered, enquiry: store.getEnquiryById(enq.id) });

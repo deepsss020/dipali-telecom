@@ -860,7 +860,7 @@ export function AdminPage() {
                                 });
                                 const body = (await res.json().catch(() => ({}))) as { delivered?: boolean; error?: string };
                                 if (res.ok && body.delivered) notify('Email sent to shop inbox.', 'success');
-                                else notify(body.error || 'Email still could not be sent. Check SMTP settings.', 'error');
+                                else notify(body.error || 'Email still could not be sent. Check the email settings.', 'error');
                                 await loadAdminData();
                               }}
                               className="underline font-semibold text-[#18181B] hover:text-[#C2410C]"

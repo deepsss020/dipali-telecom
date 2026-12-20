@@ -1,5 +1,12 @@
 # Changelog – Dipali Telecom website
 
+## Reliable enquiry email on Railway (Resend over HTTPS)
+- New `EMAIL_PROVIDER` setting: `resend` (HTTPS port 443, production) or `smtp` (Gmail, legacy/local). No automatic fallback between them.
+- Resend uses native `fetch` (no new dependency), 10-second timeout, per-enquiry `Idempotency-Key`, sender from `RESEND_FROM_EMAIL`, recipient only from server config.
+- Enquiries are still saved first; status tracking, retry sweep, hourly cap and admin "Resend email" are unchanged. "Sent" means *accepted by the provider*; confirm inbox delivery in the Resend dashboard.
+- Errors (bad key, unverified domain, rate limit, 5xx, timeout, network) are stored as short, secret-free reasons.
+- `bun run test:email` works for both providers; secret scanner knows Resend keys; 12 new tests in `server/email.test.ts` (50 total).
+
 ## Performance, accessibility & production optimization
 - **Code splitting:** only the home page is in the first download; Repair, Shop, Product, About, Contact, Policy and Admin load on demand (and are prefetched when the visitor hovers/touches a link). Initial JavaScript ≈138 kB → ≈104 kB gzip.
 - **Zod removed from the first load:** form schemas moved to `src/shared/schemas.ts` (loaded only on Contact / review submit); pure helpers in `src/shared/domainHelpers.ts`. `domainLogic.ts` still re-exports both, so server + tests are unchanged. Zod runs in `jitless` mode in the browser, which removes the Chrome "Content Security Policy" DevTools issue **without loosening the CSP**.

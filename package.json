@@ -8,7 +8,7 @@
     "build": "vite build && esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist-server/server.js",
     "start": "node dist-server/server.js",
     "preview": "vite preview",
-    "test": "tsx --test src/shared/domainLogic.test.ts server/store.test.ts server/api.test.ts server/gemini.test.ts server/performance.test.ts",
+    "test": "tsx --test src/shared/domainLogic.test.ts server/store.test.ts server/api.test.ts server/gemini.test.ts server/performance.test.ts server/email.test.ts",
     "clean": "rm -rf dist dist-server server.js",
     "lint": "tsc --noEmit",
     "diagnose:gemini": "tsx scripts/diagnose-gemini.ts",
