@@ -44,3 +44,12 @@ node_modules/
 data/
 backups/
 *.tmp
+# Sensitive recovery keys and encrypted backups
+*private-key*
+*recovery-codes*
+*.age
+*.pem
+*.key
+backups/
+DipaliTelecom-Backups/
+DipaliTelecom-Disaster-Recovery/
